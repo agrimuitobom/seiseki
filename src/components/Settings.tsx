@@ -12,6 +12,7 @@ import {
 } from '../lib/profile';
 import { subjectColor, deepen, PASTEL_PALETTE } from '../lib/colors';
 import { resetAllData } from '../lib/reset';
+import { insertSampleData, removeSampleData } from '../lib/sample';
 
 export default function Settings() {
   const { user } = useAuth();
@@ -25,6 +26,26 @@ export default function Settings() {
   const [goalType, setGoalType] = useState(profile.careerGoal?.type ?? '');
   const [goalTarget, setGoalTarget] = useState(profile.careerGoal?.target ?? '');
   const [goalNote, setGoalNote] = useState(profile.careerGoal?.note ?? '');
+  const [sampleBusy, setSampleBusy] = useState(false);
+  const [sampleMsg, setSampleMsg] = useState<string | null>(null);
+
+  async function runSample(action: 'insert' | 'remove') {
+    if (!user || sampleBusy) return;
+    setSampleBusy(true);
+    setSampleMsg(null);
+    try {
+      if (action === 'insert') {
+        const n = await insertSampleData(user.uid, profile.subjects);
+        setSampleMsg(`サンプルデータを${n}件入れました。ホームで確認してみてね。`);
+      } else {
+        const n = await removeSampleData(user.uid);
+        setSampleMsg(n > 0 ? `サンプルデータを${n}件削除しました。` : '削除するサンプルデータはありません。');
+      }
+    } catch {
+      setSampleMsg('処理に失敗しました。通信環境を確認して、もう一度お試しください。');
+    }
+    setSampleBusy(false);
+  }
 
   function saveGoal() {
     if (!goalType) return;
@@ -249,6 +270,32 @@ export default function Settings() {
             {notifBusy ? '設定中…' : '🔔 通知をオンにする'}
           </button>
           {notifMsg && <p className="mt-2 text-xs font-bold text-main">{notifMsg}</p>}
+        </section>
+
+        {/* サンプルデータ */}
+        <section className="rounded-card bg-white p-4 shadow-card">
+          <h2 className="mb-1 font-display text-sm font-bold">サンプルデータ</h2>
+          <p className="mb-3 text-xs text-slate-400">
+            成績・勉強記録・提出物・弱点ノートのお試しデータを入れて、グラフや分析の見え方を確認できます。
+            自分で入力したデータは消えません。
+          </p>
+          <div className="flex gap-2">
+            <button
+              onClick={() => runSample('insert')}
+              disabled={sampleBusy}
+              className="flex-1 rounded-card bg-main py-2.5 text-sm font-bold text-white shadow-card transition active:scale-95 disabled:opacity-50"
+            >
+              {sampleBusy ? '処理中…' : '🧪 サンプルを入れる'}
+            </button>
+            <button
+              onClick={() => runSample('remove')}
+              disabled={sampleBusy}
+              className="flex-1 rounded-card bg-slate-100 py-2.5 text-sm font-bold text-slate-600 transition active:scale-95 disabled:opacity-50"
+            >
+              サンプルを消す
+            </button>
+          </div>
+          {sampleMsg && <p className="mt-2 text-xs font-bold text-main">{sampleMsg}</p>}
         </section>
 
         {/* アカウント */}
